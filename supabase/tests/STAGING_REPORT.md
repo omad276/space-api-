@@ -105,3 +105,45 @@ and the `http` extension were dropped.
 - 0 users, 0 storage objects, 0 audit/outbox rows, no `tests` or `ci` schema
 - Supabase security check: 1 INFO (`private.state_machine_transitions` has RLS with no
   policies; intended, as only SECURITY DEFINER functions read it)
+
+---
+
+# Run 2: space-platform (ref `ptyktmznnqkldcapyvtm`), 2026-12-04
+
+The same process and the same pinned commit (`2b252f1`) ran on space-platform after it was
+restored. That project had all migrations applied earlier through the connector, recorded
+under the connector's own timestamps (20261203233335 … 20261204000858).
+
+1. **Reset:** every object the migrations create was removed: the 9 schemas, storage buckets
+   and `platform:` policies, auth.users triggers, and the connector's migration history.
+   Checked empty: 0 schemas, 0 buckets, 0 storage policies, 0 auth triggers, 0 realtime
+   tables, 0 history rows.
+2. **Apply:** the 10 migrations and the seed applied with no errors or warnings. All 11 sha256
+   values match the committed files (identical to run 1).
+3. **Tests:**
+
+```
+RESULT 01_schema_test.sql passed=140 failed=0
+RESULT 02_bookings_test.sql passed=36 failed=0
+RESULT 03_rls_test.sql passed=36 failed=0
+RESULT 04_matching_rooms_test.sql passed=30 failed=0
+RESULT 05_legal_test.sql passed=40 failed=0
+RESULT 06_contributions_trust_audit_test.sql passed=71 failed=0
+RESULT 07_supabase_platform_test.sql passed=66 failed=0
+```
+
+**7 files, 419 assertions, 7 passed, 0 failed.** No failure logs.
+
+4. **Second reset:** wiped again and rebuilt from the same files. Then the `ci` runner
+   schema and the `http` extension were dropped.
+
+Final state of space-platform:
+
+- 52 domain tables, 0 without RLS, 204 table policies, 5 storage policies (incl. the owner-read fix)
+- buckets: avatars, documents, space-media, verification
+- realtime: collaboration.messages, collaboration.tasks, infra.notifications, marketplace.bookings
+- auth.users triggers: 2
+- migration history: 20261203000100 … 20261204000100 (the 10 file versions; the connector
+  timestamps are gone, so `supabase link` needs no `migration repair`)
+- seed: 15 sectors, 27 skills, 20 amenities, 22 locations
+- 0 auth users, 0 storage objects, 0 audit/outbox rows, no `tests`/`ci` schema, no `http` extension
