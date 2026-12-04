@@ -44,6 +44,24 @@ supabase db reset            # applies every migration from scratch, then seed.s
 DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres supabase/tests/run.sh
 ```
 
+### Against the hosted project (space-platform, ref `ptyktmznnqkldcapyvtm`)
+
+Needs the Supabase CLI (logged in with `supabase login`) and `psql` 15+, run from the repo root on
+this branch. `supabase db reset --linked` **wipes the hosted database** and rebuilds it from
+`supabase/migrations/` (11 files) and `supabase/seed.sql`.
+
+```bash
+supabase init        # only if supabase/config.toml does not exist yet; answer N to the editor prompts
+supabase link --project-ref ptyktmznnqkldcapyvtm
+supabase db reset --linked
+DATABASE_URL='postgresql://postgres:<DB_PASSWORD>@db.ptyktmznnqkldcapyvtm.supabase.co:5432/postgres' bash supabase/tests/run.sh
+```
+
+No `supabase migration repair` is needed: the project's migration history is recorded under the
+same 11 file versions as `supabase/migrations/` (20261203000100 … 20261204000200).
+Expected result: 7 files, 419 assertions, 0 failures. Against a real database `run.sh` fails any
+file that makes 0 assertions, so the Supabase-only file cannot pass by skipping.
+
 Expose the domain schemas to the Data API in `supabase/config.toml` (or Dashboard → API settings).
 Do **not** expose `private`:
 
