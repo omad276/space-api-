@@ -69,8 +69,17 @@ Current result: **6 suites, 353 assertions, all passing** (on PostgreSQL 16).
 
 ### Scheduled jobs (pg_cron or a worker using service_role)
 
-Migration `20261204000200_cron_jobs.sql` enables pg_cron and schedules both jobs; it skips
-itself where pg_cron is unavailable. The equivalent manual statements:
+Migration `20261204000200_cron_jobs.sql` enables pg_cron and schedules both jobs.
+
+- **Guard:** if pg_cron is not available (plain PostgreSQL, e.g. `run.sh --fresh`), the migration
+  raises a NOTICE `pg_cron not available: skipping scheduled jobs` and creates nothing. It does
+  not fail, so on a non-Supabase database a missing job is silent apart from that notice. Check
+  `select jobname from cron.job` after deploying anywhere that should run the jobs.
+- **On Supabase** pg_cron is available, so the migration always creates the jobs, and it is
+  recorded in `supabase_migrations.schema_migrations` under its file version `20261204000200`.
+  Re-running it updates the two jobs by name rather than duplicating them.
+
+The equivalent manual statements:
 
 ```sql
 select cron.schedule('expire-bookings',   '*/5 * * * *', 'select marketplace.expire_stale_bookings()');
