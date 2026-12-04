@@ -19,7 +19,8 @@ supabase/
 │   ├── 20261203000700_legal.sql            agreements, immutable versions, parties, signatures, consents, disputes
 │   ├── 20261203000800_trust.sql            reviews, review dimensions, reports
 │   ├── 20261203000900_rls_and_grants.sql   RLS policies, grants, Realtime publication, Storage buckets/policies
-│   └── 20261204000100_storage_owner_read.sql  Storage: owners can read their own prefix (needed for update/delete/upsert)
+│   ├── 20261204000100_storage_owner_read.sql  Storage: owners can read their own prefix (needed for update/delete/upsert)
+│   └── 20261204000200_cron_jobs.sql        pg_cron: expire stale bookings (5 min) and match candidates (hourly)
 ├── seed.sql                          sectors, skills, amenities, UAE > Dubai > 20 districts (idempotent)
 └── tests/
     ├── run.sh                        test runner (psql)
@@ -67,6 +68,9 @@ The shim refuses to run on a database that already has an `auth` schema.
 Current result: **6 suites, 353 assertions, all passing** (on PostgreSQL 16).
 
 ### Scheduled jobs (pg_cron or a worker using service_role)
+
+Migration `20261204000200_cron_jobs.sql` enables pg_cron and schedules both jobs; it skips
+itself where pg_cron is unavailable. The equivalent manual statements:
 
 ```sql
 select cron.schedule('expire-bookings',   '*/5 * * * *', 'select marketplace.expire_stale_bookings()');
