@@ -58,13 +58,32 @@ language sql security definer set search_path = '' as $$
 $$;
 
 -- Assertions --------------------------------------------------------------------
+-- Every passing assertion prints "ok - ..." and bumps the tests.passed counter,
+-- which tests.finish() reports (used where NOTICEs are not visible, e.g. when a
+-- file is executed through the Supabase SQL API instead of psql).
+create function tests._pass(p_msg text) returns void
+language plpgsql as $$
+begin
+  perform set_config('tests.passed', (coalesce(nullif(current_setting('tests.passed', true), ''), '0')::int + 1)::text, true);
+  raise notice 'ok - %', p_msg;
+end $$;
+
+-- Ends a file by aborting its transaction with a summary line. Rolls back every
+-- change the file made, like ROLLBACK, but carries the assertion count out.
+create function tests.finish(p_file text) returns void
+language plpgsql as $$
+begin
+  raise exception 'RESULT % passed=% failed=0', p_file, coalesce(nullif(current_setting('tests.passed', true), ''), '0')
+    using errcode = 'P0T01';
+end $$;
+
 create function tests.ok(p_cond boolean, p_msg text) returns void
 language plpgsql as $$
 begin
   if p_cond is distinct from true then
     raise exception 'not ok - %', p_msg;
   end if;
-  raise notice 'ok - %', p_msg;
+  perform tests._pass(p_msg);
 end $$;
 
 create function tests.eq(p_got anyelement, p_want anyelement, p_msg text) returns void
@@ -73,7 +92,7 @@ begin
   if p_got is distinct from p_want then
     raise exception 'not ok - % (got %, want %)', p_msg, p_got, p_want;
   end if;
-  raise notice 'ok - %', p_msg;
+  perform tests._pass(p_msg);
 end $$;
 
 -- Asserts that p_sql raises; optionally checks SQLSTATE and a message substring.
@@ -93,7 +112,7 @@ begin
     if p_like is not null and v_text not ilike '%' || p_like || '%' then
       raise exception 'not ok - % (message "%" does not contain "%")', p_msg, v_text, p_like;
     end if;
-    raise notice 'ok - % [% %]', p_msg, v_state, v_text;
+    perform tests._pass(format('%s [%s %s]', p_msg, v_state, v_text));
     return;
   end;
   raise exception 'not ok - % (statement succeeded but should have failed)', p_msg;
@@ -105,7 +124,7 @@ declare
   v_text text;
 begin
   execute p_sql;
-  raise notice 'ok - %', p_msg;
+  perform tests._pass(p_msg);
 exception when others then
   get stacked diagnostics v_text = message_text;
   raise exception 'not ok - % (raised: %)', p_msg, v_text;

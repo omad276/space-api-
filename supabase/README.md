@@ -18,11 +18,15 @@ supabase/
 │   ├── 20261203000600_collaboration.sql    rooms, messages, tasks, documents, contributions
 │   ├── 20261203000700_legal.sql            agreements, immutable versions, parties, signatures, consents, disputes
 │   ├── 20261203000800_trust.sql            reviews, review dimensions, reports
-│   └── 20261203000900_rls_and_grants.sql   RLS policies, grants, Realtime publication, Storage buckets/policies
+│   ├── 20261203000900_rls_and_grants.sql   RLS policies, grants, Realtime publication, Storage buckets/policies
+│   └── 20261204000100_storage_owner_read.sql  Storage: owners can read their own prefix (needed for update/delete/upsert)
 ├── seed.sql                          sectors, skills, amenities, UAE > Dubai > 20 districts (idempotent)
 └── tests/
-    ├── run.sh                        test runner
+    ├── run.sh                        test runner (psql)
+    ├── build_sql_bundles.sh          the same suite as standalone SQL scripts, for the Supabase SQL API / SQL editor
     ├── 0N_*_test.sql                 acceptance tests (each runs in a rolled-back transaction)
+    │                                 07 covers Supabase-only parts (auth bridge, Storage, Realtime); it skips on plain
+    │                                 PostgreSQL, and run.sh treats a skipped file as a failure against a real database
     └── support/                      helpers, fixtures, and a minimal Supabase shim for plain PostgreSQL
 ```
 

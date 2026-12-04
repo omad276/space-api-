@@ -42,6 +42,13 @@ for t in "$HERE"/[0-9]*_test.sql; do
   name="$(basename "$t")"
   if out="$(PGOPTIONS="-c client_min_messages=notice" "${PSQL[@]}" "${TARGET[@]}" -f "$t" 2>&1)"; then
     n="$(grep -c 'ok - ' <<<"$out" || true)"
+    if [[ "$n" -eq 0 && "${1:-}" != "--fresh" ]]; then
+      # Against a real Supabase database every file must assert something:
+      # a file that skipped (e.g. no storage schema) is a failure, not a pass.
+      echo "FAIL $name (0 assertions: the file skipped)"
+      grep 'SKIP' <<<"$out" | sed 's/^/    /'
+      fail=$((fail + 1)); continue
+    fi
     echo "PASS $name ($n assertions)"
     [[ -n "${VERBOSE:-}" ]] && grep 'ok - ' <<<"$out" | sed 's/^.*NOTICE:  /    /'
     pass=$((pass + 1))
